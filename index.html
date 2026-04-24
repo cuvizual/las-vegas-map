@@ -1,0 +1,234 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--cream:#F5EDE0;--red:#8B1A1A;--red2:#C0392B;--pale:#F0D8D8;--gray:#D9CFC4;--dark:#2C1810;--mid:#7a6a60}
+body{background:var(--cream);font-family:Georgia,serif;color:var(--dark);overflow-x:hidden}
+
+.top-bar{background:var(--cream);border-bottom:1px solid var(--gray);padding:12px 16px;text-align:center}
+.top-bar h1{font-size:18px;font-weight:700;color:var(--red);text-transform:uppercase;letter-spacing:3px}
+.top-bar p{font-size:10px;letter-spacing:3px;text-transform:uppercase;color:var(--mid);margin-top:3px}
+.suits{display:flex;justify-content:center;gap:8px;margin-top:6px;font-size:14px}
+
+.layout{display:flex;height:calc(100vh - 90px);min-height:500px}
+
+.sidebar{width:250px;flex-shrink:0;border-right:1px solid var(--gray);background:var(--cream);display:flex;flex-direction:column;overflow:hidden}
+.sb-head{padding:10px 13px;border-bottom:0.5px solid var(--gray)}
+.sb-head p{font-size:9px;letter-spacing:3px;text-transform:uppercase;color:var(--red)}
+.sb-head small{font-size:10px;color:var(--mid)}
+.sb-list{overflow-y:auto;flex:1}
+.sb-item{display:flex;align-items:center;gap:8px;padding:8px 12px;cursor:pointer;border-bottom:0.5px solid var(--gray);transition:background 0.1s}
+.sb-item:hover{background:var(--pale)}
+.sb-item.active{background:var(--pale);border-left:3px solid var(--red)}
+.chip{width:24px;height:24px;border-radius:3px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;flex-shrink:0;border:1.5px solid}
+.sb-text{flex:1;min-width:0}
+.sb-name{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.5px;line-height:1.3}
+.sb-walk{font-size:9px;color:var(--mid);letter-spacing:0.5px;margin-top:1px}
+.pill{font-size:8px;letter-spacing:1.5px;text-transform:uppercase;padding:1px 6px;border:1px solid;border-radius:2px;display:inline-block;margin-top:2px}
+
+.map-wrap{flex:1;position:relative;overflow:hidden;background:#EDE4D6}
+#mapEl{width:100%;height:100%}
+
+.hint{position:absolute;top:8px;left:50%;transform:translateX(-50%);background:rgba(245,237,224,0.9);border:0.5px solid var(--gray);border-radius:2px;padding:4px 10px;font-size:9px;letter-spacing:2px;text-transform:uppercase;color:var(--mid);pointer-events:none;white-space:nowrap}
+
+.popup-overlay{display:none;position:absolute;bottom:0;left:0;right:0;background:var(--cream);border-top:2px solid var(--red);padding:14px 16px 16px;z-index:999}
+.popup-overlay.open{display:block}
+.pop-suit{font-size:18px;color:var(--red);margin-bottom:2px}
+.pop-name{font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--red);padding-right:24px}
+.pop-walk{font-size:9px;letter-spacing:2px;text-transform:uppercase;color:var(--mid);margin:3px 0 6px}
+.pop-desc{font-size:11px;line-height:1.65;color:var(--dark);max-height:72px;overflow-y:auto}
+.pop-tags{display:flex;gap:5px;flex-wrap:wrap;margin-top:8px}
+.ptag{font-size:8px;letter-spacing:1.5px;text-transform:uppercase;padding:2px 7px;border:1px solid var(--gray);color:var(--mid)}
+.ptag.free{border-color:var(--red);color:var(--red);background:var(--pale)}
+.pop-actions{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.btn-maps{background:var(--red);color:var(--cream);border:none;padding:8px 16px;font-size:10px;letter-spacing:2px;text-transform:uppercase;font-family:Georgia,serif;cursor:pointer;border-radius:2px;text-decoration:none;display:inline-block}
+.btn-maps:hover{background:var(--red2)}
+.btn-close{background:transparent;color:var(--mid);border:1px solid var(--gray);padding:8px 12px;font-size:10px;letter-spacing:2px;text-transform:uppercase;font-family:Georgia,serif;cursor:pointer;border-radius:2px}
+.close-x{position:absolute;top:10px;right:13px;font-size:20px;cursor:pointer;color:var(--red);background:none;border:none;line-height:1}
+
+@media(max-width:600px){
+  .sidebar{display:none}
+  .layout{height:calc(100vh - 80px)}
+}
+</style>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+</head>
+<body>
+
+<div class="top-bar">
+  <h1>La Última Apuesta en Las Vegas</h1>
+  <p>Chani's Bachelorette · April 24–27 · The Strip Walking Tour</p>
+  <div class="suits"><span style="color:#8B1A1A">♥</span><span style="color:#2C1810">♠</span><span style="color:#8B1A1A">♦</span><span style="color:#2C1810">♣</span></div>
+</div>
+
+<div class="layout">
+  <div class="sidebar">
+    <div class="sb-head"><p>Your hand</p><small>11 stops · ~3 miles · tap any stop</small></div>
+    <div class="sb-list" id="sbList"></div>
+  </div>
+  <div class="map-wrap">
+    <div id="mapEl"></div>
+    <div class="hint" id="hint">Pinch or scroll to zoom · Drag to pan</div>
+    <div class="popup-overlay" id="popup">
+      <button class="close-x" id="closeX">&times;</button>
+      <div class="pop-suit" id="pSuit"></div>
+      <div class="pop-name" id="pName"></div>
+      <div class="pop-walk" id="pWalk"></div>
+      <div class="pop-desc" id="pDesc"></div>
+      <div class="pop-tags" id="pTags"></div>
+      <div class="pop-actions">
+        <a class="btn-maps" id="mapsBtn" href="#" target="_blank" rel="noopener">♠ Bring me there</a>
+        <button class="btn-close" id="closeBtn">Close</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const stops=[
+  {id:0,num:'S',suit:'♠',name:'The Jockey Club',lat:36.1101,lng:-115.1751,walk:null,free:true,type:'start',
+   desc:'Your home base for the weekend — right next to the Cosmopolitan, mid-Strip. Step outside and you\'re instantly in the heart of Las Vegas. Everything starts here.',
+   tags:['Starting point','Mid-Strip','Hotel'],
+   gmaps:'https://maps.google.com/?q=The+Jockey+Club+Las+Vegas&ll=36.1101,-115.1751'},
+  {id:1,num:'1',suit:'♥',name:'Bellagio Fountains',lat:36.1127,lng:-115.1739,walk:'2–5 min north',free:true,type:'free',
+   desc:'Over 1,200 fountains choreographed to music, shooting up to 460 ft. Shows every 30 min afternoons, every 15 min from 8pm. Iconic at night — completely free from the Strip sidewalk.',
+   tags:['FREE','Every 15–30 min','Best at night'],
+   gmaps:'https://maps.google.com/?q=Fountains+of+Bellagio+Las+Vegas&ll=36.1127,-115.1739'},
+  {id:2,num:'2',suit:'♦',name:'Bellagio Conservatory',lat:36.1120,lng:-115.1766,walk:'5 min (inside Bellagio)',free:true,type:'free',
+   desc:'Massive seasonal botanical display inside the Bellagio — elaborate floral sculptures changing five times a year. Open 24/7, always free. One of the most photographed free spots in Vegas.',
+   tags:['FREE','Open 24/7','Seasonal display'],
+   gmaps:'https://maps.google.com/?q=Bellagio+Conservatory+Botanical+Garden+Las+Vegas&ll=36.1120,-115.1766'},
+  {id:3,num:'3',suit:'♣',name:'Paris Eiffel Tower',lat:36.1125,lng:-115.1725,walk:'3 min across street',free:false,type:'paid',
+   desc:'Half-scale Eiffel Tower at 460 ft with paid observation deck. Best views of the Bellagio Fountains directly across. ~$29 tickets. Magical at dusk.',
+   tags:['Paid ~$29','360° Strip views','Best at dusk'],
+   gmaps:'https://maps.google.com/?q=Paris+Las+Vegas+Eiffel+Tower+Viewing+Deck&ll=36.1125,-115.1725'},
+  {id:4,num:'4',suit:'♥',name:'Flamingo Wildlife Habitat',lat:36.1164,lng:-115.1710,walk:'8–10 min north',free:true,type:'free',
+   desc:'Live Chilean flamingos, swans, koi, and tropical birds in a lush garden inside the Flamingo. A peaceful oasis on the Strip. Free, open 7am–8pm daily.',
+   tags:['FREE','7am–8pm daily','Live flamingos'],
+   gmaps:'https://maps.google.com/?q=Flamingo+Wildlife+Habitat+Las+Vegas&ll=36.1164,-115.1710'},
+  {id:5,num:'5',suit:'♠',name:'Caesars Atlantis Show',lat:36.1172,lng:-115.1761,walk:'10–12 min (Forum Shops)',free:true,type:'free',
+   desc:'Free 7-min animatronic fire-and-water show retelling the myth of Atlantis, deep inside the Forum Shops at Caesars. Thurs–Mon, on the hour, noon–8pm.',
+   tags:['FREE','Thurs–Mon noon–8pm','7-min show'],
+   gmaps:'https://maps.google.com/?q=Fall+of+Atlantis+Caesars+Palace+Forum+Shops+Las+Vegas&ll=36.1172,-115.1761'},
+  {id:6,num:'6',suit:'♦',name:'LINQ Promenade',lat:36.1181,lng:-115.1707,walk:'2–3 min east',free:true,type:'free',
+   desc:'Open-air outdoor district with bars, restaurants, and entertainment. Great for people-watching with the High Roller towering overhead. Free to stroll anytime.',
+   tags:['FREE','Open air','Food & drinks'],
+   gmaps:'https://maps.google.com/?q=The+LINQ+Promenade+Las+Vegas&ll=36.1181,-115.1707'},
+  {id:7,num:'7',suit:'♣',name:'High Roller',lat:36.1176,lng:-115.1683,walk:'2 min (same area)',free:false,type:'paid',
+   desc:'World\'s tallest observation wheel at 550 ft — 30-min rotation with 360° city views. Tickets from ~$25. Drinks available before boarding. Spectacular at night.',
+   tags:['Paid ~$25+','550 ft tall','30-min ride'],
+   gmaps:'https://maps.google.com/?q=High+Roller+Observation+Wheel+Las+Vegas&ll=36.1176,-115.1683'},
+  {id:8,num:'8',suit:'♥',name:'Venetian Grand Canal',lat:36.1224,lng:-115.1674,walk:'5–8 min north',free:true,type:'free',
+   desc:'Indoor Venice with painted sky ceilings, canals, gondolas, and living statues in St. Mark\'s Square. Free to wander. Gondola rides ~$39 extra.',
+   tags:['FREE to enter','Indoor canal','Living statues'],
+   gmaps:'https://maps.google.com/?q=Grand+Canal+Shoppes+Venetian+Las+Vegas&ll=36.1224,-115.1674'},
+  {id:9,num:'9',suit:'♠',name:'The Sphere',lat:36.1212,lng:-115.1620,walk:'10–15 min via Venetian bridge',free:true,type:'free',
+   desc:'Walk through the Venetian Expo to the pedestrian bridge for a jaw-dropping close-up of the Exosphere LED exterior. One of the most surreal sights on earth. Free outside.',
+   tags:['FREE outside','LED Exosphere','Futuristic'],
+   gmaps:'https://maps.google.com/?q=The+Sphere+Las+Vegas&ll=36.1212,-115.1620'},
+  {id:10,num:'10',suit:'♦',name:'Wynn Atrium',lat:36.1216,lng:-115.1763,walk:'8 min north on Strip',free:true,type:'free',
+   desc:'The most beautiful casino interior in Vegas — floral installations, sculptural gardens, serene design. Completely free to enter and explore.',
+   tags:['FREE','Floral atrium','Luxury interior'],
+   gmaps:'https://maps.google.com/?q=Wynn+Las+Vegas+Atrium&ll=36.1216,-115.1763'},
+  {id:11,num:'11',suit:'♣',name:'Mirage Volcano',lat:36.1216,lng:-115.1763,walk:'5 min further north',free:true,type:'free',
+   desc:'Massive free outdoor volcano show — fire, lava effects, and music every hour 8pm–midnight nightly (weather permitting). Arrive 10 min early for the best sidewalk spot.',
+   tags:['FREE','8pm–midnight nightly','Fire & lava'],
+   gmaps:'https://maps.google.com/?q=Mirage+Volcano+Las+Vegas&ll=36.1216,-115.1763'},
+];
+
+const RED='#8B1A1A',PALE='#F0D8D8',GRAY='#D9CFC4',CREAM='#F5EDE0';
+
+function chipColors(s){
+  if(s.type==='start') return {bg:RED,fg:CREAM,border:RED};
+  if(s.type==='free') return {bg:PALE,fg:RED,border:RED};
+  return {bg:GRAY,fg:'#2C1810',border:'#9e8e80'};
+}
+
+const map=L.map('mapEl',{zoomControl:true,scrollWheelZoom:true}).setView([36.1150,-115.1720],15);
+
+L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',{
+  attribution:'&copy; OpenStreetMap &copy; CARTO',
+  subdomains:'abcd',maxZoom:20
+}).addTo(map);
+
+function makeIcon(s,isActive){
+  const c=chipColors(s);
+  const sz=isActive?38:30;
+  const label=s.num==='S'?s.suit:s.num;
+  const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${sz}" height="${sz}" viewBox="0 0 30 30">
+    <rect x="1" y="1" width="28" height="28" rx="4" fill="${c.bg}" stroke="${c.border}" stroke-width="${isActive?3:2}"/>
+    ${isActive?`<rect x="1" y="1" width="28" height="28" rx="4" fill="none" stroke="${RED}" stroke-width="1.5" stroke-dasharray="3,2" opacity="0.5"/>`:''}
+    <text x="15" y="20" text-anchor="middle" font-size="${s.num==='S'?14:12}" font-weight="700" fill="${c.fg}" font-family="Georgia,serif">${label}</text>
+  </svg>`;
+  return L.divIcon({html:svg,className:'',iconSize:[sz,sz],iconAnchor:[sz/2,sz/2],popupAnchor:[0,-(sz/2)]});
+}
+
+let activeId=null;
+const markers={};
+
+stops.forEach(s=>{
+  const m=L.marker([s.lat,s.lng],{icon:makeIcon(s,false)}).addTo(map);
+  m.on('click',()=>selectStop(s.id));
+  markers[s.id]=m;
+});
+
+const routeCoords=stops.map(s=>[s.lat,s.lng]);
+L.polyline(routeCoords,{color:RED,weight:2,dashArray:'5,6',opacity:0.5}).addTo(map);
+
+function selectStop(id){
+  if(activeId===id){closePopup();return;}
+  activeId=id;
+  const s=stops[id];
+  Object.keys(markers).forEach(k=>{
+    markers[k].setIcon(makeIcon(stops[k],parseInt(k)===id));
+  });
+  document.getElementById('pSuit').textContent=s.suit;
+  document.getElementById('pName').textContent=s.name;
+  document.getElementById('pWalk').textContent=s.walk?'→ '+s.walk:'Your starting point';
+  document.getElementById('pDesc').textContent=s.desc;
+  document.getElementById('pTags').innerHTML=s.tags.map(t=>`<span class="ptag${t==='FREE'||t.startsWith('FREE')?' free':''}">${t}</span>`).join('');
+  document.getElementById('mapsBtn').href=s.gmaps;
+  document.getElementById('popup').classList.add('open');
+  map.panTo([s.lat,s.lng],{animate:true,duration:0.4});
+  renderSidebar();
+  setTimeout(()=>document.getElementById('hint').style.display='none',2000);
+}
+
+function closePopup(){
+  activeId=null;
+  document.getElementById('popup').classList.remove('open');
+  Object.keys(markers).forEach(k=>markers[k].setIcon(makeIcon(stops[k],false)));
+  renderSidebar();
+}
+
+document.getElementById('closeX').onclick=closePopup;
+document.getElementById('closeBtn').onclick=closePopup;
+
+function renderSidebar(){
+  const el=document.getElementById('sbList');
+  el.innerHTML='';
+  stops.forEach(s=>{
+    const c=chipColors(s);
+    const isA=activeId===s.id;
+    const d=document.createElement('div');
+    d.className='sb-item'+(isA?' active':'');
+    d.innerHTML=`<div class="chip" style="background:${c.bg};color:${c.fg};border-color:${c.border}">${s.num==='S'?s.suit:s.num}</div>
+      <div class="sb-text">
+        <div class="sb-name" style="${isA?'color:#8B1A1A':''}">${s.name}</div>
+        ${s.walk?`<div class="sb-walk">${s.walk}</div>`:''}
+        <span class="pill" style="${s.free?`color:#8B1A1A;border-color:#8B1A1A;background:#F0D8D8`:`color:#7a6a60;border-color:#D9CFC4`}">${s.free?'Free':'Paid'}</span>
+      </div>`;
+    d.onclick=()=>selectStop(s.id);
+    el.appendChild(d);
+  });
+}
+
+renderSidebar();
+setTimeout(()=>document.getElementById('hint').style.opacity='0',4000);
+</script>
+</body>
+</html>
